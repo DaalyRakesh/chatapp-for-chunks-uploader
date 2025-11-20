@@ -14,6 +14,9 @@ const uploadsDir = path.join(__dirname, '../uploads');
 fs.ensureDirSync(chunksDir);
 fs.ensureDirSync(uploadsDir);
 
+const buildFileUrl = (fileId, fileName) =>
+  `/api/user-files/files/${fileId}/${encodeURIComponent(fileName)}`;
+
 function ensureChunkDir(fileId) {
   const dir = path.join(chunksDir, fileId);
   fs.ensureDirSync(dir);
@@ -87,6 +90,8 @@ router.post('/initiate', async (req, res) => {
     // Get recipient's table (user1 or user2)
     const recipientTable = await getRecipientTable(recipientId);
     
+    const fileUrl = buildFileUrl(fileId, fileName);
+
     // Create file record in recipient's table
     await db.execute(
       `INSERT INTO ${recipientTable} (
@@ -98,7 +103,7 @@ router.post('/initiate', async (req, res) => {
         senderId,
         fileName,
         fileSize,
-        `/api/user-files/${fileId}/${fileName}`, // Placeholder URL
+        fileUrl,
         '', // Will be set on completion
         totalChunks
       ]
@@ -264,6 +269,8 @@ router.post('/complete', async (req, res) => {
     fs.removeSync(chunkDir);
 
     // Update file record in recipient's table
+    const fileUrl = buildFileUrl(fileId, file.file_name);
+
     await db.execute(
       `UPDATE ${recipientTable} 
        SET status = 'completed', 
@@ -271,17 +278,30 @@ router.post('/complete', async (req, res) => {
            file_url = ?,
            completed_at = NOW() 
        WHERE file_id = ?`,
-      [finalPath, `/api/user-files/${fileId}/${file.file_name}`, fileId]
+      [finalPath, fileUrl, fileId]
     );
+    
+    const [storedRows] = await db.execute(
+      `SELECT file_id, sender_id, file_name, file_size, file_url, status, uploaded_at, completed_at 
+       FROM ${recipientTable} 
+       WHERE file_id = ?`,
+      [fileId]
+    );
+
+    const storedFile = storedRows[0];
+    if (!storedFile) {
+      return res.status(500).json({ error: 'File not recorded in database after completion' });
+    }
     
     res.json({
       success: true,
       fileId,
       fileName: file.file_name,
       fileSize: file.file_size,
-      fileUrl: `/api/user-files/${fileId}/${file.file_name}`,
+      fileUrl,
       storagePath: finalPath,
-      recipientTable
+      recipientTable,
+      storedRecord: storedFile
     });
   } catch (error) {
     console.error('Error completing upload:', error);
@@ -294,6 +314,24 @@ router.get('/files/:fileId/:fileName', (req, res) => {
   const { fileId, fileName } = req.params;
   const filePath = path.join(uploadsDir, `${fileId}_${fileName}`);
   
+  if (fs.existsSync(filePath)) {
+    res.sendFile(path.resolve(filePath));
+  } else {
+    res.status(404).json({ error: 'File not found' });
+  }
+});
+
+// Legacy route support (old URLs missing /files prefix)
+router.get('/:fileId/:fileName', (req, res, next) => {
+  const { fileId, fileName } = req.params;
+
+  // Avoid clashing with other routes such as /status, /file, /user, /files
+  const legacyIdPattern = /^[0-9a-fA-F-]{36}$/;
+  if (fileId === 'files' || fileId === 'status' || fileId === 'file' || fileId === 'user' || !legacyIdPattern.test(fileId)) {
+    return next();
+  }
+
+  const filePath = path.join(uploadsDir, `${fileId}_${fileName}`);
   if (fs.existsSync(filePath)) {
     res.sendFile(path.resolve(filePath));
   } else {

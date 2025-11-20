@@ -4,6 +4,24 @@ const db = require('../db');
 
 const router = express.Router();
 
+function normalizeFileUrl(fileUrl) {
+  if (!fileUrl) return fileUrl;
+  if (fileUrl.includes('/api/user-files/files/')) {
+    return fileUrl;
+  }
+  const parts = fileUrl.split('/').filter(Boolean);
+  // expect structure api/user-files/<fileId>/<fileName...>
+  const idx = parts.findIndex(part => part === 'user-files');
+  if (idx !== -1 && parts[idx + 1]) {
+    const fileId = parts[idx + 1];
+    const fileName = parts.slice(idx + 2).join('/');
+    if (fileId && fileName) {
+      return `/api/user-files/files/${fileId}/${fileName}`;
+    }
+  }
+  return fileUrl;
+}
+
 // Create or get conversation
 router.post('/conversation', async (req, res) => {
   try {
@@ -85,6 +103,25 @@ router.get('/messages/:conversationId', async (req, res) => {
        LIMIT ? OFFSET ?`,
       [conversationId, pageSize, pageOffset]
     );
+
+    const fixPromises = [];
+    messages.forEach(msg => {
+      if (msg.message_type === 'file' && msg.file_url) {
+        const normalized = normalizeFileUrl(msg.file_url);
+        if (normalized !== msg.file_url) {
+          msg.file_url = normalized;
+          fixPromises.push(
+            db.execute('UPDATE messages SET file_url = ? WHERE message_id = ?', [
+              normalized,
+              msg.message_id
+            ])
+          );
+        }
+      }
+    });
+    if (fixPromises.length) {
+      Promise.allSettled(fixPromises).catch(() => {});
+    }
     
     // Reverse to get chronological order
     messages.reverse();

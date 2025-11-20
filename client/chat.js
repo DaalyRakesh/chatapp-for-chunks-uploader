@@ -9,6 +9,24 @@ let attachMenuEl = null;
 let attachBtnEl = null;
 let defaultFileAccept = '';
 
+const describeFileCategory = (file) => {
+    if (!file) return 'file';
+    if (file.type.startsWith('image/')) return 'photo';
+    if (file.type.startsWith('video/')) return 'video';
+    if (file.type === 'application/pdf') return 'PDF';
+    if (file.type.includes('zip') || /\bzip\b/i.test(file.name)) return 'archive';
+    if (/\.docx?$|\.pptx?$|\.xlsx?$|\.txt$/i.test(file.name)) return 'document';
+    return 'file';
+};
+
+const confirmFileSend = (file) => {
+    const recipientName = document.getElementById('chatUserName')?.textContent || 'this user';
+    const category = describeFileCategory(file);
+    const sizeText = formatFileSize(file.size);
+    const message = `Send ${category} "${file.name}" (${sizeText}) to ${recipientName}?`;
+    return window.confirm(message);
+};
+
 // Initialize chunked uploader
 class ChunkedUploader {
     constructor() {
@@ -745,9 +763,10 @@ function handleFileSelect(event) {
     }
 
     files.forEach(file => {
-        if (currentConversationId && chunkedUploader) {
-            chunkedUploader.uploadFile(file, currentConversationId, currentUser.userId, currentRecipientId);
-        }
+        if (!chunkedUploader) return;
+        if (!confirmFileSend(file)) return;
+        chunkedUploader.uploadFile(file, currentConversationId, currentUser.userId, currentRecipientId)
+            .catch(err => console.error('Upload error:', err));
     });
     
     // Reset input
