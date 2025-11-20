@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Chat - Real-time Messaging with File Sharing</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Login/Register Modal -->
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <div class="auth-tabs">
+                <button class="tab-btn active" data-tab="login">Login</button>
+                <button class="tab-btn" data-tab="register">Register</button>
+            </div>
+            
+            <div id="loginForm" class="auth-form active">
+                <h2>Login</h2>
+                <input type="text" id="loginUsername" placeholder="Username or Email" required>
+                <input type="password" id="loginPassword" placeholder="Password" required>
+                <button onclick="handleLogin()">Login</button>
+                <div id="loginError" class="error-message"></div>
+            </div>
+            
+            <div id="registerForm" class="auth-form">
+                <h2>Register</h2>
+                <input type="text" id="regUsername" placeholder="Username" required>
+                <input type="email" id="regEmail" placeholder="Email" required>
+                <input type="text" id="regDisplayName" placeholder="Display Name (optional)">
+                <input type="password" id="regPassword" placeholder="Password" required>
+                <button onclick="handleRegister()">Register</button>
+                <div id="registerError" class="error-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="app" class="app-container" style="display: none;">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>💬 Fast Chat</h2>
+                <div class="user-info">
+                    <span id="currentUsername"></span>
+                    <button onclick="logout()" class="logout-btn">Logout</button>
+                </div>
+            </div>
+            
+            <div class="search-section">
+                <input type="text" id="userSearch" placeholder="Search users..." onkeyup="searchUsers(this.value)">
+                <div id="searchResults" class="search-results"></div>
+            </div>
+            
+            <div class="conversations-list">
+                <h3>Conversations</h3>
+                <div id="conversationsList"></div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area">
+            <div id="noChatSelected" class="no-chat-selected">
+                <h2>Select a conversation to start chatting</h2>
+                <p>Or search for a user to start a new conversation</p>
+            </div>
+
+            <div id="chatContainer" class="chat-container" style="display: none;">
+                <div class="chat-header">
+                    <div class="chat-user-info">
+                        <span id="chatUserName"></span>
+                        <span id="typingIndicator" class="typing-indicator" style="display: none;">typing...</span>
+                    </div>
+                </div>
+
+                <div class="messages-container" id="messagesContainer">
+                    <!-- Messages will be loaded here -->
+                </div>
+
+                <div class="message-input-container">
+                    <div class="file-upload-area">
+                        <input 
+                            type="file" 
+                            id="fileInput" 
+                            multiple 
+                            style="display: none;" 
+                            accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+                            onchange="handleFileSelect(event)">
+                        <div class="attach-wrapper">
+                            <button class="attach-btn" id="attachBtn" type="button">📎</button>
+                            <div class="attach-menu" id="attachMenu">
+                                <div class="attach-menu-header">Share a file</div>
+                                <button type="button" data-accept="image/*">📷 Photos</button>
+                                <button type="button" data-accept="video/*">🎬 Videos</button>
+                                <button type="button" data-accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">📄 Documents</button>
+                                <button type="button" data-accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip">📁 Any file</button>
+                            </div>
+                        </div>
+                        <div id="uploadProgress" class="upload-progress-container"></div>
+                    </div>
+                    <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)" oninput="handleTyping()">
+                    <button onclick="sendMessage()" class="send-btn">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="chat.js"></script>
+</body>
+</html>
+
+

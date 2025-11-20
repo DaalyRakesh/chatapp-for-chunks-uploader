@@ -1,0 +1,8 @@
+node_modules/
+.env
+server/uploads/
+server/chunks/
+*.log
+.DS_Store
+
+
